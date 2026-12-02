@@ -1,0 +1,26 @@
+# Keil MDK build artifacts
+*.uvoptx
+*.uvguix
+*.dep
+*.d
+*.o
+*.lst
+*.map
+*.axf
+*.htm
+Objects/
+Listings/
+RTE/
+DebugConfig/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
