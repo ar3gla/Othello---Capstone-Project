@@ -58,6 +58,11 @@ The system supports two gameplay modes:
 │   └── main.py                 # Desktop simulation entry point
 ├── keil/
 │   └── othello.uvprojx         # Keil MDK project file
+├── firmware/                   # Working board firmware (see firmware/README.md)
+│   ├── sensor_led_8x8/         # 8×8 sensor scan + WS2812B feedback (Keil project)
+│   └── othello_tester/         # Serial tester firmware for the web tester (Keil project)
+├── tools/
+│   └── web_tester/             # Browser tester pages (flash + live sensor grid, Chrome/Edge)
 ├── hardware/
 │   ├── schematics/             # KiCad schematics (.sch, .pdf exports)
 │   └── pcb/                    # PCB layout files

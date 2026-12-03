@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Othello Board Tester 8x8 (v8, fast) (TM4C123)</title>
+<style>
+  :root{--bg:#111317;--panel:#1a1d23;--line:#2a2e36;--text:#e8eaee;--dim:#9aa1ad;--accent:#4f8cff;--ok:#3ecf8e;--err:#ff5d5d;--warn:#ffb547}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  main{max-width:1000px;margin:0 auto;padding:24px 18px 48px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--dim);margin:0 0 20px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+  .panel h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 12px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  button{background:#2a2f39;color:var(--text);border:1px solid #3a404c;border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.small{padding:6px 11px;font-size:13px}
+  .sep{width:1px;height:24px;background:var(--line);margin:0 4px}
+  .bar{height:4px;background:#0b0c0f;border-radius:3px;margin-top:10px;overflow:hidden}
+  .bar>div{height:100%;width:0;background:var(--accent);transition:width .15s}
+  details.hint summary{cursor:pointer;color:var(--dim)}
+  details.hint p{margin:8px 0 0}
+  button.on{background:#2d4d2f;border-color:var(--ok)}
+  input[type=number]{width:64px;background:#0f1115;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+  input[type=text]{flex:1;min-width:180px;background:#0f1115;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px;font-family:ui-monospace,Consolas,monospace}
+  input[type=color]{width:48px;height:38px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px;cursor:pointer}
+  select{background:#0f1115;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+  .status{display:inline-flex;align-items:center;gap:8px;color:var(--dim)}
+  .dot{width:10px;height:10px;border-radius:50%;background:#555}
+  .dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .hint{color:var(--dim);font-size:13px;margin:10px 0 0}
+  ol.check{margin:0;padding-left:0;list-style:none}
+  ol.check li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line)}
+  ol.check li:last-child{border-bottom:none}
+  ol.check input{margin-top:4px;width:18px;height:18px;flex:none}
+  .grid-wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+  table.grid{border-collapse:separate;border-spacing:8px}
+  table.grid th{color:var(--dim);font-weight:500;font-size:13px}
+  .cell{width:76px;height:76px;border-radius:12px;background:#0b0c0f;border:2px solid #333;position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;color:#777;transition:background .1s}
+  .cell.hit{background:#1f6f4a;border-color:var(--ok);color:#fff}
+  .cell.rowon{outline:2px dashed var(--warn);outline-offset:3px}
+  .cell .flips{position:absolute;right:6px;bottom:4px;font-size:10px;color:#aaa}
+  .cell .lednum{position:absolute;left:6px;top:4px;font-size:10px;color:#ffd27a}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;border:1px solid var(--line);color:var(--dim)}
+  .badge.ok{color:var(--ok);border-color:var(--ok)}
+  .badge.warn{color:var(--warn);border-color:var(--warn)}
+  .badge.err{color:var(--err);border-color:var(--err)}
+  #log{background:#0b0c0f;border:1px solid var(--line);border-radius:8px;height:170px;overflow:auto;padding:10px;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap}
+  .tx{color:#8ab4ff}.rx{color:var(--ok)}.er{color:var(--err)}
+  .warnbox{background:#3a2a12;border:1px solid #7a5520;color:#ffd79a;border-radius:10px;padding:12px;margin-bottom:14px;display:none}
+  code{background:#0b0c0f;padding:1px 5px;border-radius:4px}
+  table.vg{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+  table.vg th,table.vg td{border:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+  table.vg th{color:var(--dim);font-weight:500;background:#14171c}
+  table.vg tr.sec td{background:#20242c;color:var(--accent);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>Othello Board Tester <span style="color:var(--dim);font-weight:400;font-size:16px">8 x 8</span></h1>
+  <p class="sub">TM4C123GXL LaunchPad. Chrome or Edge. Program v10 (tunable timing).</p>
+  <div class="warnbox" id="noSerial">This browser can't talk to USB devices. Open this file in <b>Chrome</b> or <b>Edge</b> on a laptop.</div>
+
+  <div class="panel">
+    <h2>Board</h2>
+    <div class="row">
+      <button class="primary small" id="btnFlash">Upload program</button>
+      <button class="primary small" id="btnConnect">Connect</button>
+      <button class="small" id="btnDisconnect" disabled>Disconnect</button>
+      <span class="sep"></span>
+      <label>Rows <input type="number" id="nRows" min="1" max="8" value="8"></label>
+      <label>Cols <input type="number" id="nCols" min="1" max="8" value="8"></label>
+      <button class="small" id="btnDims" data-needs>Apply size</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <span class="status"><span class="dot" id="dot"></span><span id="statusText">Not connected</span></span>
+      <span class="status" style="margin-left:auto"><span id="flashText">Program: not uploaded yet</span></span>
+    </div>
+    <div class="bar"><div id="bar"></div></div>
+    <details class="hint">
+      <summary>Help</summary>
+      <p><b>Upload program</b> (once per version): plug in the LaunchPad's DEBUG USB port, close Keil, pick "In-Circuit Debug Interface". <b>Connect</b>: pick "Stellaris Virtual Serial Port" (Windows) or usbmodem (Mac). <button class="small" id="btnBin" style="margin-left:6px">Save .bin file</button></p>
+      <p>Pins: rows r1-r6 on PB0-PB5, r7 PE2, r8 PE3 (PB6, PB7 not used). Columns c1-c8 on PD0, PD1, PD2, PD3, PD6, PD7, PF0, PE1. LED data on PA2.</p>
+    </details>
+  </div>
+
+  <div class="panel">
+    <h2>Sensors</h2>
+    <div class="row" style="margin-bottom:12px">
+      <button class="small" id="btnAllOff" data-needs>All emitters off</button>
+      <span id="holdBtns" class="row"></span>
+      <button id="btnAuto" data-needs class="small on">Auto scan</button>
+      <span id="modeBadge" class="badge">mode: -</span>
+      <span id="ambBadge" class="badge" title="Column pins read with every emitter off. All should be logic HIGH (about 3.3V).">baseline: -</span>
+      <button class="small" id="btnRaw" data-needs>Raw readings</button>
+    </div>
+    <div style="margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:10px">
+      <div class="row">
+        <b>Live detector voltages (per column)</b>
+        <button class="small" id="btnLiveV" data-needs>Start live voltages</button>
+        <span id="liveNote" class="hint" style="margin:0">Use with "Row X emitters on" or "All emitters off".</span>
+      </div>
+      <table class="vg" id="liveTable" style="margin-top:10px"></table>
+      <p class="hint">Measured by the LaunchPad on each column pin (the detectors' green wire), updated about 4 times a second. With that row's emitters on: about 3.3V = nothing detected, below about 1V = the detector sees a piece. c5, c6, c7 (PD6, PD7, PF0) can't be measured: those pins have no voltage meter on this chip.</p>
+    </div>
+    <div class="grid-wrap">
+      <table class="grid" id="gridTable"></table>
+      <div style="flex:1;min-width:260px">
+        <ol class="check">
+          <li><span><b>All emitters off.</b> Every cell must stay dark and the <b>baseline</b> badge must say "all columns HIGH". The baseline is the column reading taken with every emitter off. If a column reads logic LOW there, that column touches GND somewhere, or strong sunlight is hitting a detector.</span></li>
+          <li><span><b>One row of emitters on.</b> Look at that row's emitters (blue side) through your <b>phone's selfie camera</b>: the IR LEDs should glow purple, and only in that row. Put a piece (or white paper) over each cell in that row: its cell turns green. Then do the next row.</span></li>
+          <li><span><b>Auto scan.</b> The board checks every row by itself. Place and remove pieces on each cell. Each cell should turn green only when its own piece is there.</span></li>
+        </ol>
+        <p class="hint"><b>Timing check:</b> "Row 3 emitters on" keeps row 3 on with no timing involved. If a piece on a row 3 cell works there but not in Auto scan, it's timing. If it doesn't work there either, the row 3 signal isn't reaching the MOSFET or the emitters.</p>
+        <p class="hint"><b>Raw readings</b> (in Auto scan) shows, for every row, which detector columns went LOW with that row's emitters on, and with all emitters off.</p>
+        <p class="hint">The small number in each cell counts how often it changed. If it climbs with nothing moving, that detector is flickering (loose wire, or the 10k pull-up is missing).</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>LEDs</h2>
+    <div class="row">
+      <label>LED order <select id="mapSel">
+        <option value="colsnake">Snake by columns (c1 down, c2 up)</option>
+        <option value="coldown">Every column top to bottom</option>
+        <option value="rowsnake">Snake by rows (r1 left to right, r2 back)</option>
+        <option value="rowright">Every row left to right</option>
+      </select></label>
+      <label>Brightness <input type="range" id="bright" min="0" max="255" value="40"></label><span id="brightVal">40</span>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <span>Whole LED chain on the board:</span>
+      <label>rows <input type="number" id="bRows" min="1" max="8" value="8"></label>
+      <label>columns <input type="number" id="bCols" min="1" max="8" value="8"></label>
+      <button id="btnChain" data-needs>Apply chain</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnLedTest" data-needs>LED test (R, G, B, chase)</button>
+      <button id="btnAutoLight" data-needs>Light LED where a piece is</button>
+      <input type="color" id="pieceColor" value="#00ff66" title="color for detected pieces">
+      <button id="btnLedOff" data-needs>LEDs off</button>
+    </div>
+    <div style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px">
+      <div style="font-weight:600;margin-bottom:8px">LED finder</div>
+      <div class="row">
+        <button id="btnAllOn" data-needs>All LEDs on (dim)</button>
+        <button id="btnPrev" data-needs>&#9664; Prev</button>
+        <label>LED # <input type="number" id="findNum" min="1" max="64" value="1"></label>
+        <button id="btnLight" data-needs>Light this one</button>
+        <button id="btnNext" data-needs>Next &#9654;</button>
+        <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="assignMode"> Click a cell to give it this LED #</label>
+        <button id="btnResetMap">Reset assignments</button>
+      </div>
+      <p class="hint" style="margin-top:8px">1) Click "All LEDs on" to see which LEDs work. 2) Step through LED # with Next until the LED under a cell lights. 3) Tick the box and click that cell. The cell then shows its LED number. Assignments are remembered in this browser.</p>
+    </div>
+    <p class="hint">The chain is mapped for the full board (8 x 8 = 64 LEDs), so rows 1 and 2 use LEDs #1, #2 (c1), #16, #15 (c2) and #17, #18 (c3), #32, #31 (c4) #33, #34 (c5), #48, #47 (c6), #49, #50 (c7) and #64, #63 (c8). Row 3 uses #3, #14, #19, #30, #35, #46, #51, #62 (c1 to c8). Row 3 cells you haven't built yet just stay dark. Click a cell in the grid to flash that cell's LED white. If the wrong LED flashes, change "LED order". Power the LEDs from the battery pack or 5V supply, not from the LaunchPad.</p>
+  </div>
+
+
+  <div class="panel">
+    <h2>Voltage guide: what your multimeter should read</h2>
+    <p class="hint" style="margin-top:0">Meter on <b>DC volts</b>, <b>black probe on GND</b>. Use the buttons in Sensors: <b>Row X emitters on</b> keeps one row on, <b>All emitters off</b> turns every row off. "Piece" = acrylic piece, white paper or your hand over that cell. Values assume about 4.5V from the battery pack (a 5V supply reads a bit higher on the 5V lines).</p>
+    <table class="vg">
+      <tr><th>Where</th><th>Wire</th><th>Emitters OFF<br>(All emitters off)</th><th>Its row's emitters ON<br>no piece</th><th>Its row's emitters ON<br>piece</th></tr>
+      <tr class="sec"><td colspan="5">TCRT5000L: emitter (blue side) and detector (black side)</td></tr>
+      <tr><td>Emitter A leg (+)</td><td>to 330&Omega;</td><td>about 3 to 4V (no current)</td><td>about 1.1 to 1.3V</td><td>about 1.1 to 1.3V</td></tr>
+      <tr><td>Emitter K leg (&minus;)</td><td>blue (row)</td><td>about 2.5 to 3.5V</td><td><b>about 0V</b></td><td><b>about 0V</b></td></tr>
+      <tr><td>Detector C leg</td><td>green (column)</td><td>about 3.3V</td><td>about 3.3V</td><td><b>about 0.2 to 0.5V</b></td></tr>
+      <tr><td>Detector E leg</td><td>black (GND)</td><td>0V</td><td>0V</td><td>0V</td></tr>
+      <tr><td>330&Omega;, supply side</td><td>red (+5V)</td><td>battery voltage (about 4.5V)</td><td>battery voltage</td><td>battery voltage</td></tr>
+      <tr class="sec"><td colspan="5">Row MOSFET (IRLZ44N, text facing you)</td></tr>
+      <tr><td>Left leg (gate)</td><td>to PBx / PEx</td><td>0V</td><td><b>about 3.3V</b></td><td><b>about 3.3V</b></td></tr>
+      <tr><td>Middle leg (drain)</td><td>blue (row)</td><td>about 2.5 to 3.5V</td><td><b>about 0V</b></td><td><b>about 0V</b></td></tr>
+      <tr><td>Right leg (source)</td><td>black (GND)</td><td>0V</td><td>0V</td><td>0V</td></tr>
+      <tr class="sec"><td colspan="5">LaunchPad pins</td></tr>
+      <tr><td>Row pin (r1 PB0, r2 PB1, r3 PB2, r4 PB3, r5 PB4, r6 PB5, r7 PE2, r8 PE3)</td><td>to gate</td><td>0V</td><td><b>3.3V</b></td><td><b>3.3V</b></td></tr>
+      <tr><td>Column pin (c1 PD0, c2 PD1, c3 PD2, c4 PD3, c5 PD6, c6 PD7, c7 PF0, c8 PE1)</td><td>green</td><td>about 3.3V</td><td>about 3.3V</td><td><b>about 0.2 to 0.5V</b></td></tr>
+      <tr><td>Top of each 10k</td><td>to 3.3V pin</td><td>3.3V</td><td>3.3V</td><td>3.3V</td></tr>
+      <tr><td>LED data</td><td>PA2</td><td colspan="3">jumps around (it's a fast signal); the meter shows a low, steady-ish value</td></tr>
+    </table>
+    <p class="hint"><b>Follow the signal in order</b> when a row doesn't work: row pin on the LaunchPad (3.3V?) &rarr; MOSFET gate (3.3V?) &rarr; MOSFET middle / blue wire (about 0V?) &rarr; emitter A leg (about 1.2V?) &rarr; detector C leg with a piece (drops?). The first one that doesn't match is where the problem is.</p>
+    <p class="hint">"All emitters off" column: a row's K/drain floats somewhere between 2.5 and 3.5V because no current flows. Any value in that range is fine.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Serial log</h2>
+    <div class="row" style="margin-bottom:10px">
+      <input type="text" id="cmd" placeholder="Command, e.g.  R 1   or   G   or   A 0 40 0">
+      <button id="btnSend" data-needs>Send</button>
+      <button id="btnClearLog">Clear</button>
+    </div>
+    <div id="log"></div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const logEl = $('log');
+  let port = null, writer = null, reader = null, readClosed = null;
+  let rxBuf = '', waiters = [], queue = Promise.resolve();
+  let R = 8, C = 8, BR = 8, BC = 8;
+  let grid = [], flips = [], mode = 'A', heldRow = 0;
+  let polling = false, autoLight = false, lastFrame = '', identify = null;
+  let customMap = {};
+  let liveV = false, vTick = 0;
+  try{ customMap = JSON.parse(localStorage.getItem('othelloLedMap') || '{}'); }catch(_){ customMap = {}; }
+  const saveMap = () => { try{ localStorage.setItem('othelloLedMap', JSON.stringify(customMap)); }catch(_){} };
+
+  function log(msg, cls){
+    const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = msg;
+    logEl.appendChild(d);
+    while (logEl.childNodes.length > 400) logEl.removeChild(logEl.firstChild);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+  function setConnected(on, text){
+    $('dot').classList.toggle('ok', on);
+    $('statusText').textContent = text || (on ? 'Connected' : 'Not connected');
+    $('btnConnect').disabled = on || !('serial' in navigator);
+    $('btnDisconnect').disabled = !on;
+    document.querySelectorAll('[data-needs]').forEach(b => b.disabled = !on);
+  }
+
+  // ---------- serial ----------
+  async function connect(){
+    try{
+      port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 115200 });
+    }catch(e){ log('Could not open port: ' + e.message, 'er'); port = null; return; }
+    writer = port.writable.getWriter();
+    readLoop();
+    setConnected(true, 'Connected, checking board...');
+    await sleep(300);
+    const r = await send('?', 1500);
+    if (!r.startsWith('OK OTHELLO')){
+      setConnected(true, 'Connected, but the tester program did not answer');
+      log('No answer from the tester program. Click Upload program, then Connect again.', 'er');
+      return;
+    }
+    setConnected(true, 'Connected: ' + r.replace(/^OK\s*/, ''));
+    if (!/fw=([8-9]|\d\d)/.test(r)){ log('This board has a different tester program. Click Upload program to get version 8 (row 3 on PB2, fast scan).', 'er'); setConnected(true, 'Connected, but OLD program: click Upload program'); }
+    if (!/leds=64/.test(r)) log('Board LED count was ' + ((r.match(/leds=(\d+)/)||[])[1]||'?') + ', setting it to ' + (BR * BC), 'rx');
+    setFlash('Program: v8 on the board', 100, 'ok');
+    await applyDims();
+    await send('B ' + $('bright').value);
+    startPolling();
+  }
+
+  async function readLoop(){
+    const dec = new TextDecoderStream();
+    readClosed = port.readable.pipeTo(dec.writable).catch(() => {});
+    reader = dec.readable.getReader();
+    try{
+      while (true){
+        const { value, done } = await reader.read();
+        if (done) break;
+        rxBuf += value;
+        let i;
+        while ((i = rxBuf.search(/[\r\n]/)) >= 0){
+          const line = rxBuf.slice(0, i).trim(); rxBuf = rxBuf.slice(i + 1);
+          if (line) onLine(line);
+        }
+      }
+    }catch(e){ log('Read error: ' + e.message, 'er'); }
+    finally{ try{ reader.releaseLock(); }catch(_){} }
+  }
+
+  function onLine(line){
+    const isErr = line.startsWith('ERR');
+    if (!/^OK [GHPV]\b/.test(line)) log('< ' + line, isErr ? 'er' : 'rx');
+    if (line === 'OK ready') return;
+    if (line.startsWith('OK') || isErr){
+      const w = waiters.shift();
+      if (w){ clearTimeout(w.timer); w.resolve(line); }
+    }
+  }
+
+  function send(cmd, timeout = 1000, quiet = false){
+    const job = queue.then(() => new Promise(async resolve => {
+      if (!writer){ resolve('ERR not connected'); return; }
+      const w = { resolve };
+      w.timer = setTimeout(() => {
+        const i = waiters.indexOf(w); if (i >= 0) waiters.splice(i, 1);
+        if (!quiet) log('! no reply to: ' + cmd, 'er');
+        resolve('TIMEOUT');
+      }, timeout);
+      waiters.push(w);
+      if (!quiet) log('> ' + cmd, 'tx');
+      try{ await writer.write(new TextEncoder().encode(cmd + '\n')); }
+      catch(e){ clearTimeout(w.timer); const i = waiters.indexOf(w); if (i >= 0) waiters.splice(i, 1); resolve('ERR write'); }
+    }));
+    queue = job.catch(() => {});
+    return job;
+  }
+
+  async function disconnect(){
+    polling = false;
+    try{ if (reader) await reader.cancel(); }catch(_){}
+    try{ if (readClosed) await readClosed; }catch(_){}
+    try{ if (writer) writer.releaseLock(); }catch(_){}
+    try{ if (port) await port.close(); }catch(_){}
+    port = writer = reader = null;
+    waiters.forEach(w => { clearTimeout(w.timer); w.resolve('ERR disconnected'); }); waiters = [];
+    setConnected(false); log('Disconnected');
+  }
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  // ---------- grid ----------
+  function buildGrid(){
+    grid = Array.from({ length: R }, () => Array(C).fill(false));
+    flips = Array.from({ length: R }, () => Array(C).fill(0));
+    const t = $('gridTable'); t.innerHTML = '';
+    const head = document.createElement('tr');
+    head.appendChild(document.createElement('th'));
+    for (let c = 0; c < C; c++){ const th = document.createElement('th'); th.textContent = 'c' + (c + 1); head.appendChild(th); }
+    t.appendChild(head);
+    for (let r = 0; r < R; r++){
+      const tr = document.createElement('tr');
+      const th = document.createElement('th'); th.textContent = 'r' + (r + 1); tr.appendChild(th);
+      for (let c = 0; c < C; c++){
+        const td = document.createElement('td');
+        const cell = document.createElement('div');
+        cell.className = 'cell'; cell.id = 'cell_' + r + '_' + c;
+        cell.innerHTML = 'r' + (r + 1) + 'c' + (c + 1) + '<span class="flips">0</span><span class="lednum"></span>';
+        cell.onclick = () => cellClicked(r, c);
+        td.appendChild(cell); tr.appendChild(td);
+      }
+      t.appendChild(tr);
+    }
+    const hb = $('holdBtns'); hb.innerHTML = '';
+    for (let r = 0; r < R; r++){
+      const b = document.createElement('button');
+      b.textContent = 'Row ' + (r + 1) + ' emitters on'; b.className = 'small'; b.dataset.needs = '1'; b.disabled = !writer;
+      b.onclick = () => setMode('R ' + (r + 1));
+      hb.appendChild(b);
+    }
+  }
+
+  function drawGrid(){
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++){
+      const el = $('cell_' + r + '_' + c);
+      el.classList.toggle('hit', grid[r][c]);
+      el.classList.toggle('rowon', mode === 'M' && heldRow === r + 1);
+      el.querySelector('.flips').textContent = flips[r][c];
+      el.querySelector('.lednum').textContent = 'LED ' + (ledIndex(r, c) + 1) + (customMap[r + '_' + c] !== undefined ? '*' : '');
+    }
+  }
+
+  async function applyDims(){
+    R = Math.max(1, Math.min(8, parseInt($('nRows').value) || 2));
+    C = Math.max(1, Math.min(8, parseInt($('nCols').value) || 2));
+    $('nRows').value = R; $('nCols').value = C;
+    if (R > 6) log('Rows 7 and 8 use PB6/PB7, which are tied to PD0/PD1 on the LaunchPad until R9 and R10 are removed.', 'er');
+    buildGrid(); buildLive();
+    if (writer){
+      await send('D ' + R + ' ' + C);
+      await send('N ' + (BR * BC));
+      lastFrame = '';
+      setModeBadges('A', 0);
+    }
+  }
+
+  async function setMode(cmd){
+    const r = await send(cmd);
+    if (!r.startsWith('OK')) return;
+    if (cmd === 'M') setModeBadges('A', 0);
+    else setModeBadges('M', parseInt(cmd.split(' ')[1]) || 0);
+    for (let r2 = 0; r2 < R; r2++) for (let c = 0; c < C; c++) flips[r2][c] = 0;
+  }
+
+  function setModeBadges(m, h){
+    mode = m; heldRow = h;
+    $('btnAuto').classList.toggle('on', m === 'A');
+    $('btnAllOff').classList.toggle('on', m === 'M' && h === 0);
+    [...$('holdBtns').children].forEach((b, i) => b.classList.toggle('on', m === 'M' && h === i + 1));
+    const mb = $('modeBadge');
+    mb.textContent = m === 'A' ? 'mode: auto scan' : (h ? 'mode: row ' + h + ' emitters on' : 'mode: all emitters off');
+    mb.className = 'badge ' + (m === 'A' ? 'ok' : 'warn');
+  }
+
+  function buildLive(){
+    const t = $('liveTable'); if (!t) return;
+    let h = '<tr><th></th>'; for (let c = 0; c < C; c++) h += '<th>c' + (c + 1) + '</th>'; h += '</tr><tr><td>Volts</td>';
+    for (let c = 0; c < C; c++) h += '<td id="lv_' + c + '">-</td>';
+    t.innerHTML = h + '</tr>';
+  }
+  async function readVolts(){
+    if (mode === 'A'){ $('liveNote').textContent = 'Auto scan switches rows very fast, so voltages are only meaningful with one row of emitters on or all emitters off.'; $('liveNote').style.color = 'var(--warn)'; return; }
+    $('liveNote').textContent = mode === 'M' && heldRow ? 'Showing detector voltages while row ' + heldRow + ' emitters are ON.' : 'Showing detector voltages with ALL emitters off.';
+    $('liveNote').style.color = '';
+    const r = await send('V', 1500, true);
+    if (!r.startsWith('OK V')) return;
+    const vals = r.replace(/^OK V\s*/, '').trim().split(/\s+/);
+    for (let c = 0; c < C; c++){
+      const el = $('lv_' + c); if (!el) continue;
+      const v = vals[c];
+      if (v === undefined || v === '-'){ el.textContent = 'n/a'; el.style.color = 'var(--dim)'; continue; }
+      const volts = parseInt(v) / 1000;
+      el.textContent = volts.toFixed(2) + ' V';
+      el.style.color = volts < 1 ? 'var(--ok)' : (volts < 2.5 ? 'var(--warn)' : '');
+    }
+  }
+  async function startPolling(){
+    if (polling) return;
+    polling = true;
+    while (polling && writer){
+      const r = await send('G', 800, true);
+      const m = r.match(/^OK G ([0-9A-F]*) ([0-9A-F]{2}) (A|M\d)/);
+      if (m){
+        const rows = m[1], amb = parseInt(m[2], 16);
+        for (let rr = 0; rr < R; rr++){
+          const v = parseInt(rows.substr(rr * 2, 2) || '00', 16);
+          for (let c = 0; c < C; c++){
+            const hit = !!(v & (1 << c));
+            if (hit !== grid[rr][c]){ grid[rr][c] = hit; flips[rr][c]++; }
+          }
+        }
+        const ab = $('ambBadge');
+        if (amb){
+          const cols = []; for (let c = 0; c < C; c++) if (amb & (1 << c)) cols.push('c' + (c + 1));
+          ab.textContent = 'baseline: ' + cols.join(', ') + ' logic LOW with emitters off!';
+          ab.className = 'badge err';
+        } else { ab.textContent = 'baseline: all columns HIGH'; ab.className = 'badge ok'; }
+        drawGrid();
+        if (autoLight && !identify) await pushPieceLeds();
+        if (liveV && (++vTick % 12 === 0)) await readVolts();
+      }
+      await sleep(15);
+    }
+  }
+
+  // ---------- LEDs ----------
+  function ledIndex(r, c){
+    const k = r + '_' + c;
+    if (customMap[k] !== undefined) return customMap[k];
+    switch ($('mapSel').value){
+      case 'coldown':  return c * BR + r;
+      case 'rowsnake': return r * BC + (r % 2 === 0 ? c : BC - 1 - c);
+      case 'rowright': return r * BC + c;
+      default:         return c * BR + (c % 2 === 0 ? r : BR - 1 - r);
+    }
+  }
+  const hex2 = n => n.toString(16).padStart(2, '0');
+  function frameFrom(fn){
+    const px = Array(BR * BC).fill('000000');
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) px[ledIndex(r, c)] = fn(r, c);
+    return px.join('');
+  }
+  function pieceHex(){ return $('pieceColor').value.slice(1); }
+  async function pushPieceLeds(){
+    const f = frameFrom((r, c) => grid[r][c] ? pieceHex() : '000000');
+    if (f !== lastFrame){ lastFrame = f; await send('H ' + f, 1000, true); }
+  }
+  async function flashCellLed(r, c){
+    if (!writer) return;
+    identify = true;
+    await send('H ' + frameFrom((rr, cc) => (rr === r && cc === c) ? 'ffffff' : '000000'));
+    log('Cell r' + (r + 1) + 'c' + (c + 1) + ' = LED #' + (ledIndex(r, c) + 1) + ' in the chain');
+    await sleep(900);
+    lastFrame = '';
+    identify = null;
+    if (autoLight) await pushPieceLeds(); else await send('C');
+  }
+
+  function cellClicked(r, c){
+    if ($('assignMode').checked){
+      const n = Math.max(1, Math.min(BR * BC, parseInt($('findNum').value) || 1));
+      customMap[r + '_' + c] = n - 1; saveMap(); lastFrame = ''; drawGrid();
+      log('Cell r' + (r + 1) + 'c' + (c + 1) + ' now uses LED #' + n);
+      return;
+    }
+    flashCellLed(r, c);
+  }
+  async function lightOne(n){
+    n = Math.max(1, Math.min(BR * BC, n)); $('findNum').value = n;
+    autoLight = false; $('btnAutoLight').classList.remove('on'); identify = true;
+    await send('N ' + (BR * BC));
+    const px = Array(BR * BC).fill('000000'); px[n - 1] = 'ffffff';
+    await send('H ' + px.join('')); log('Lit LED #' + n); lastFrame = '';
+  }
+  $('btnLight').onclick = () => lightOne(parseInt($('findNum').value) || 1);
+  $('btnNext').onclick = () => lightOne((parseInt($('findNum').value) || 0) + 1);
+  $('btnPrev').onclick = () => lightOne((parseInt($('findNum').value) || 2) - 1);
+  $('btnAllOn').onclick = async () => { await send('N ' + (BR * BC)); autoLight = false; $('btnAutoLight').classList.remove('on'); identify = true; lastFrame = ''; await send('A 40 40 40'); };
+  $('btnResetMap').onclick = () => { customMap = {}; saveMap(); lastFrame = ''; drawGrid(); log('LED assignments cleared'); };
+  let bt = null;
+  $('bright').oninput = () => {
+    $('brightVal').textContent = $('bright').value;
+    clearTimeout(bt);
+    bt = setTimeout(async () => { await send('B ' + $('bright').value); await send('S'); }, 150);
+  };
+  $('btnLedTest').onclick = async () => { await send('N ' + (BR * BC)); autoLight = false; $('btnAutoLight').classList.remove('on'); await send('T', 4000 + BR * BC * 300); lastFrame = ''; };
+  $('btnAutoLight').onclick = async () => {
+    await send('N ' + (BR * BC));
+    autoLight = !autoLight; $('btnAutoLight').classList.toggle('on', autoLight); lastFrame = ''; identify = null;
+    if (!autoLight) await send('C');
+  };
+  $('pieceColor').oninput = () => { lastFrame = ''; };
+  $('mapSel').onchange = () => { lastFrame = ''; };
+  $('btnLedOff').onclick = async () => { identify = null; autoLight = false; $('btnAutoLight').classList.remove('on'); lastFrame = ''; await send('C'); };
+
+  // ---------- Step 1: flash firmware through the LaunchPad's ICDI debugger (WebUSB) ----------
+  // Same command sequence as lm4flash / TI LM Flash Programmer (GDB remote packets over USB bulk).
+  const FW_B64 = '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';
+  const FW = Uint8Array.from(atob(FW_B64), c => c.charCodeAt(0));
+  const enc = s => new TextEncoder().encode(s);
+  const h8 = n => (n >>> 0).toString(16).padStart(8, '0');
+  const cat = (...parts) => { const len = parts.reduce((a, p) => a + p.length, 0); const o = new Uint8Array(len); let i = 0; for (const p of parts){ o.set(p, i); i += p.length; } return o; };
+  const toHexStr = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+
+  function withTimeout(p, ms, what){
+    return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout: ' + what)), ms))]);
+  }
+
+  async function icdiPacket(dev, payload, ms = 5000, label = ''){
+    let sum = 0; for (const b of payload) sum = (sum + b) & 0xff;
+    await withTimeout(dev.transferOut(2, cat(enc('$'), payload, enc('#' + sum.toString(16).padStart(2, '0')))), ms, label);
+    let resp = new Uint8Array(0);
+    const t0 = Date.now();
+    do {
+      const r = await withTimeout(dev.transferIn(3, 2048), Math.max(500, ms - (Date.now() - t0)), label);
+      if (r.data && r.data.byteLength) resp = cat(resp, new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength));
+    } while (resp.length < 3 || resp[resp.length - 3] !== 0x23);
+    if (resp[0] !== 0x2b) throw new Error('no ACK for ' + label);
+    return resp;
+  }
+  const icdiStr  = (d, s, ms) => icdiPacket(d, enc(s), ms, s);
+  const icdiRcmd = (d, s, ms) => icdiPacket(d, enc('qRcmd,' + toHexStr(typeof s === 'string' ? enc(s) : s)), ms, 'rcmd ' + s);
+  const memWrite = (d, a, v) => icdiStr(d, 'X' + h8(a) + ',4:' + h8(v));
+  const memRead  = (d, a) => icdiStr(d, 'x' + h8(a) + ',4');
+
+  function checkOk(resp, what){
+    const txt = new TextDecoder('latin1').decode(resp.slice(0, 8));
+    if (txt.startsWith('+$E')) throw new Error(what + ' failed (' + txt + ')');
+  }
+
+  function unescapeIcdi(bytes){
+    const out = [];
+    for (let i = 0; i < bytes.length; i++){
+      if (bytes[i] === 0x7d){ i++; out.push(bytes[i] ^ 0x20); } else out.push(bytes[i]);
+    }
+    return Uint8Array.from(out);
+  }
+
+  function setFlash(text, pct, cls){
+    $('flashText').textContent = text;
+    $('flashText').style.color = cls === 'ok' ? 'var(--ok)' : cls === 'er' ? 'var(--err)' : '';
+    if (pct != null) $('bar').style.width = pct + '%';
+  }
+
+  async function flashBoard(){
+    if (!('usb' in navigator)){ setFlash('This browser has no WebUSB. Use Chrome or Edge.', 0, 'er'); return; }
+    if (port){ await disconnect(); }
+    let dev;
+    try{
+      dev = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x1cbe, productId: 0x00fd }] });
+    }catch(e){ setFlash('No board picked', 0); return; }
+    $('btnFlash').disabled = true;
+    const FP_CTRL = 0xe0002000, DHCSR = 0xe000edf0, DID0 = 0x400fe000, DID1 = 0x400fe004,
+          DC0 = 0x400fe008, RCC = 0x400fe060, NVMSTAT = 0x400fe1a0, ROMCTL = 0x400fe0f0, FMA = 0x400fd000;
+    try{
+      setFlash('Opening debugger...', 2);
+      await dev.open();
+      if (dev.configuration === null) await dev.selectConfiguration(1);
+      await dev.claimInterface(2);
+      log('Debugger opened: ' + (dev.productName || 'ICDI'));
+
+      setFlash('Halting the chip...', 5);
+      await icdiRcmd(dev, cat(enc('debug clock '), new Uint8Array([0])));
+      await icdiStr(dev, 'qSupported');
+      await icdiStr(dev, '?');
+      await memWrite(dev, FP_CTRL, 0x3000000);
+      await memRead(dev, DID0); await memRead(dev, DID1);
+      await icdiStr(dev, '?');
+      await memRead(dev, DHCSR);
+      await icdiRcmd(dev, 'debug sreset');
+      await memRead(dev, DHCSR);
+      await memRead(dev, ROMCTL); await memWrite(dev, ROMCTL, 0);
+      await memRead(dev, DHCSR); await memRead(dev, RCC);
+      await memRead(dev, DID0); await memRead(dev, DID1); await memRead(dev, DC0);
+      await memRead(dev, DID0); await memRead(dev, NVMSTAT);
+      await memWrite(dev, FMA, 0);
+      await memRead(dev, DHCSR);
+
+      setFlash('Erasing flash...', 10);
+      checkOk(await icdiStr(dev, 'vFlashErase:' + h8(0) + ',' + h8(0), 30000), 'Erase');
+
+      await icdiRcmd(dev, 'debug creset');
+      await memRead(dev, DHCSR);
+      await memWrite(dev, DHCSR, 0);
+      await memRead(dev, ROMCTL); await memWrite(dev, ROMCTL, 0);
+      await memRead(dev, DHCSR);
+
+      const BLOCK = 512;
+      for (let a = 0; a < FW.length; a += BLOCK){
+        const chunk = FW.slice(a, a + BLOCK);
+        const esc = [];
+        for (const b of chunk){ if (b === 0x23 || b === 0x24 || b === 0x7d){ esc.push(0x7d, b ^ 0x20); } else esc.push(b); }
+        const r = await icdiPacket(dev, cat(enc('vFlashWrite:' + h8(a) + ':'), Uint8Array.from(esc)), 8000, 'write ' + a);
+        checkOk(r, 'Write');
+        setFlash('Writing ' + Math.min(a + BLOCK, FW.length) + ' / ' + FW.length + ' bytes', 15 + 60 * (a + BLOCK) / FW.length);
+      }
+
+      setFlash('Checking...', 80);
+      for (let a = 0; a < FW.length; a += BLOCK){
+        const len = Math.min(BLOCK, FW.length - a);
+        const r = unescapeIcdi(await icdiStr(dev, 'x' + a.toString(16) + ',' + len.toString(16), 8000));
+        const head = new TextDecoder('latin1').decode(r.slice(0, 5));
+        if (head !== '+$OK:') throw new Error('read back failed at ' + a);
+        for (let i = 0; i < len; i++){
+          if (r[5 + i] !== FW[a + i]) throw new Error('verify mismatch at byte ' + (a + i));
+        }
+        setFlash('Checking...', 80 + 15 * (a + len) / FW.length);
+      }
+
+      setFlash('Starting program...', 97);
+      await icdiRcmd(dev, 'set vectorcatch 0');
+      await icdiRcmd(dev, 'debug disable');
+      await memWrite(dev, FP_CTRL, 0x3000000);
+      await icdiRcmd(dev, 'debug hreset');
+      try{ await icdiRcmd(dev, 'set vectorcatch 0', 1500); await icdiRcmd(dev, 'debug disable', 1500); }catch(_){}
+
+      setFlash('Program uploaded. Now click Connect.', 100, 'ok');
+      log('Upload finished and verified (' + FW.length + ' bytes)');
+    }catch(e){
+      setFlash('Upload failed: ' + e.message, null, 'er');
+      log('Upload failed: ' + e.message, 'er');
+      if (/access|denied|claim|security/i.test(e.message)){
+        log('The debug port is busy or blocked. Close Keil/CCS/LM Flash Programmer, unplug and replug the board, then try again.', 'er');
+        log('On Windows, if it still fails, use "Save .bin file" and flash it with TI LM Flash Programmer instead.', 'er');
+      }
+    }finally{
+      try{ await dev.releaseInterface(2); }catch(_){}
+      try{ await dev.close(); }catch(_){}
+      $('btnFlash').disabled = false;
+    }
+  }
+
+
+  $('btnFlash').onclick = flashBoard;
+  $('btnBin').onclick = () => {
+    const url = URL.createObjectURL(new Blob([FW], { type: 'application/octet-stream' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'othello_tester.bin';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  if (!('usb' in navigator)) $('btnFlash').disabled = true;
+
+  // ---------- wiring ----------
+  if (!('serial' in navigator)) $('noSerial').style.display = 'block';
+  else navigator.serial.addEventListener('disconnect', e => { if (e.target === port){ log('Board unplugged', 'er'); disconnect(); } });
+  $('btnConnect').onclick = connect;
+  $('btnDisconnect').onclick = disconnect;
+  $('btnDims').onclick = applyDims;
+  $('btnChain').onclick = async () => {
+    BR = Math.max(1, Math.min(8, parseInt($('bRows').value) || 8));
+    BC = Math.max(1, Math.min(8, parseInt($('bCols').value) || 8));
+    $('bRows').value = BR; $('bCols').value = BC;
+    lastFrame = '';
+    await send('N ' + (BR * BC));
+  };
+  $('btnAllOff').onclick = () => setMode('R 0');
+  $('btnLiveV').onclick = () => {
+    liveV = !liveV; $('btnLiveV').classList.toggle('on', liveV);
+    $('btnLiveV').textContent = liveV ? 'Stop live voltages' : 'Start live voltages';
+    if (liveV && mode === 'A') log('Live voltages: click a "Row X emitters on" button or "All emitters off" first.', 'er');
+  };
+  $('btnRaw').onclick = async () => {
+    if (mode !== 'A') log('Raw readings come from Auto scan. Click "Auto scan" first.', 'er');
+    const r = await send('X');
+    const parts = r.replace(/^OK X\s*/, '').trim().split(/\s+/);
+    const cols = v => { const out = []; for (let c = 0; c < C; c++) if (v & (1 << c)) out.push('c' + (c + 1)); return out.length ? out.join(',') : 'none'; };
+    parts.forEach((p, i) => {
+      const [on, off] = p.split('/').map(x => parseInt(x, 16));
+      if (isNaN(on)) return;
+      log('r' + (i + 1) + ': detectors LOW with emitters ON = ' + cols(on) + '   |   LOW with all emitters OFF = ' + cols(off), 'rx');
+    });
+  };
+  $('btnAuto').onclick = () => setMode('M');
+  const sendTyped = async () => {
+    const c = $('cmd').value.trim(); if (!c) return;
+    const r = await send(c, /^t/i.test(c) ? 30000 : 1500);
+    if (/^r\s*\d/i.test(c) && r.startsWith('OK')) setModeBadges('M', parseInt(c.slice(1)) || 0);
+    if (/^m$/i.test(c) && r.startsWith('OK')) setModeBadges('A', 0);
+    $('cmd').value = '';
+  };
+  $('btnSend').onclick = sendTyped;
+  $('cmd').addEventListener('keydown', e => { if (e.key === 'Enter') sendTyped(); });
+  $('btnClearLog').onclick = () => { logEl.innerHTML = ''; };
+
+  buildGrid(); buildLive(); drawGrid(); setConnected(false);
+})();
+</script>
+</body>
+</html>
