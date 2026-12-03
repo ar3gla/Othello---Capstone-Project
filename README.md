@@ -22,10 +22,9 @@ pieces, keeps score and offers a Minimax AI opponent.
 | 8×8 IR sensor scan (all 64 cells, through the 6.35 mm wood cover) | **Working** – `src/` |
 | WS2812B LED feedback (lights the LED under each detected piece) | **Working** – `src/` |
 | Browser tester (flash + live sensor grid over USB) | **Working** – `tools/web_tester/` |
-| Othello rule engine | Planned – `src/game_logic.*` (interface only) |
-| Minimax AI with α-β pruning | Planned – `src/minimax.*` (weight table only) |
-| ST7735R score display | Planned – `src/st7735r.*` (interface only) |
-| Python desktop simulation | Planned – `simulation/` (skeleton) |
+| Othello rule engine | Planned |
+| Minimax AI with α-β pruning | Planned |
+| ST7735R score display | Planned |
 
 ---
 
@@ -88,15 +87,11 @@ column 2 runs back up (8–15), and so on. The table is `SensorToLED` in `main.c
 │   ├── WS2812.c/.h             # WS2812B driver on PA2 (cycle-counter timed)
 │   ├── PLL.c/.h                # 80 MHz clock, cycle counter, Delay_us
 │   ├── startup.s               # TM4C123 startup code
-│   ├── tm4c123gh6pm.h          # TM4C123 register definitions
-│   ├── game_logic.c/.h         # (planned) Othello rule engine
-│   ├── minimax.c/.h            # (planned) Minimax AI
-│   └── st7735r.c/.h            # (planned) LCD driver
+│   └── tm4c123gh6pm.h          # TM4C123 register definitions
 ├── firmware/
 │   └── othello_tester/         # Serial tester firmware for the web tester (Keil project)
 ├── tools/
 │   └── web_tester/             # Browser tester pages (Chrome/Edge)
-├── simulation/                 # (planned) Python desktop version of the game
 ├── hardware/
 │   └── schematics/             # Board schematic, LaunchPad pins, regulator/buffer
 ├── docs/
@@ -143,7 +138,18 @@ score = positional_weight[row][col] + 2 × (AI_moves − Human_moves)
 ```
 
 Positional weights: corners +4, X-squares −4, edges +2, C-squares −3,
-interior 0–1. The table is already in `src/minimax.c` and `simulation/ai.py`.
+interior 0–1:
+
+```
+ 4  -3   2   1   1   2  -3   4
+-3  -4  -1  -1  -1  -1  -4  -3
+ 2  -1   1   0   0   1  -1   2
+ 1  -1   0   1   1   0  -1   1
+ 1  -1   0   1   1   0  -1   1
+ 2  -1   1   0   0   1  -1   2
+-3  -4  -1  -1  -1  -1  -4  -3
+ 4  -3   2   1   1   2  -3   4
+```
 
 ---
 
