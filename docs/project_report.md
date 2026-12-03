@@ -214,8 +214,9 @@ The AI was developed and validated in Python first (5 modules: `constants.py`, `
 | Module | File | Description |
 |--------|------|-------------|
 | Main loop | `main.c` | Game loop, initialization, mode management |
-| Sensor scan | `matrix_scan.c/.h` | MOSFET row switching + GPIO column reads |
-| LED driver | `ws2812b.c/.h` | Single-wire WS2812B pulse-width protocol |
+| Sensor scan | `GPIO.c/.h` | MOSFET row switching + GPIO column reads |
+| LED driver | `WS2812.c/.h` | Single-wire WS2812B pulse-width protocol |
+| Clock | `PLL.c/.h` | 80 MHz clock, cycle counter, microsecond delay |
 | LCD driver | `st7735r.c/.h` | SPI communication + score rendering |
 | Game engine | `game_logic.c/.h` | Move validation, disc flipping, win detection |
 | AI engine | `minimax.c/.h` | Minimax + Alpha-Beta, board evaluation |
