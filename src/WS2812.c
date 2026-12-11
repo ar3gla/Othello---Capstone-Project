@@ -7,13 +7,7 @@
 // Team members: Alfredo Regla
 //
 // Description:
-// This file drives a chain of WS2812B addressable LEDs from PA2, through a
-// 74AHCT125 level shifter. PA2 has no SSI transmit function, so each bit is
-// generated in software and timed with the DWT cycle counter at 80 MHz. Every
-// bit lasts 1.25 us: a zero is high for 400 ns and a one is high for 800 ns.
-// Colors are staged in a frame buffer in green, red, blue order and the whole
-// buffer is sent at once, followed by a low period that latches the frame.
-// One frame of 64 LEDs takes about 1.9 ms.
+// chain of WS2812B addressable LEDs from PA2
 
 #include <stdint.h>
 #include "tm4c123gh6pm.h"
@@ -27,8 +21,6 @@
 // pulse, so the values are set a little short. Newer WS2812B parts read a 0
 // that is high for more than about 380 ns as a 1, which makes "off" LEDs
 // glow faintly.
-// The project must be built with optimization on (-O2): at -O0 the loop is
-// too slow and uneven for these timings and the strip shows wrong colors.
 #define T0H   24      // ~300 ns + loop overhead, high for a 0
 #define T1H   56      // ~700 ns + loop overhead, high for a 1
 #define TBIT  100     // 1.25 us bit period

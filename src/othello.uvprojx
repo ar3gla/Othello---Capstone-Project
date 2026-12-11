@@ -421,6 +421,11 @@
               <FilePath>.\WS2812.c</FilePath>
             </File>
             <File>
+              <FileName>Othello.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Othello.c</FilePath>
+            </File>
+            <File>
               <FileName>WS2812.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\WS2812.h</FilePath>

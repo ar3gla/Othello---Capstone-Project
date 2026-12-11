@@ -24,3 +24,9 @@ venv/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Keil build outputs
+*.hex
+*.lnp
+*.sct
+*.build_log.htm
