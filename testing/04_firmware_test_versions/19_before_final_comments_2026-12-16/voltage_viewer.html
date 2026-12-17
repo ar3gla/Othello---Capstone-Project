@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<!--
+  TEST PAGE: voltage viewer saved with version 19.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Othello Board – Voltage Viewer</title>
+<style>
+  :root {
+    --bg: #14171c; --panel: #1c2027; --card: #232833; --line: #333a47;
+    --text: #e6e9ef; --muted: #8b93a3; --on: #1f6f4f; --onLine: #3ccf8e;
+    --warn: #e0a030;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+           padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 16px; margin: 0 12px 0 0; font-weight: 600; }
+  button, select { background: var(--card); color: var(--text); border: 1px solid var(--line);
+                   border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button.primary { background: #2563eb; border-color: #2563eb; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { color: var(--muted); }
+  main { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; }
+  .grid { display: grid; grid-template-columns: 28px repeat(8, 92px); gap: 6px; }
+  .hdr { color: var(--muted); text-align: center; align-self: center; font-size: 12px; }
+  .cell { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+          padding: 6px; height: 76px; display: flex; flex-direction: column; justify-content: space-between; }
+  .cell.on { background: var(--on); border-color: var(--onLine); }
+  .cell .name { font-size: 11px; color: var(--muted); }
+  .cell.on .name { color: #bfe9d4; }
+  .cell .big { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+  .cell .small { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
+                 display: flex; justify-content: space-between; }
+  .cell.on .small { color: #cfeee0; }
+  .cell .big.neg { color: var(--warn); }
+  aside { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 12px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .box h2 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+  #log { height: 260px; overflow: auto; font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-size: 12px; }
+  dt { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Othello Board – Voltage Viewer</h1>
+  <button id="connect" class="primary">Connect</button>
+  <button id="disconnect" disabled>Disconnect</button>
+  <label>Show
+    <select id="mode">
+      <option value="rise">Rise (signal − empty)</option>
+      <option value="signal">Signal</option>
+      <option value="empty">Empty value</option>
+      <option value="thr">On threshold</option>
+      <option value="noise">Noise</option>
+    </select>
+  </label>
+  <span id="status">Not connected</span>
+</header>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <aside>
+    <div class="box">
+      <h2>What the numbers are (mV)</h2>
+      <dl>
+        <dt>Signal</dt><dd>column voltage with the emitters off minus with this row on</dd>
+        <dt>Empty</dt><dd>the cell's signal recorded at reset (board empty)</dd>
+        <dt>Rise</dt><dd>signal − empty: what is compared to the threshold</dd>
+        <dt>Threshold</dt><dd>rise needed to turn on</dd>
+        <dt>Noise</dt><dd>how much the cell jumped during the reset readings</dd>
+        <dt>Green</dt><dd>the fast reading detects a piece there</dd>
+      </dl>
+    </div>
+    <div class="box">
+      <h2>Board messages</h2>
+      <div id="log"></div>
+    </div>
+  </aside>
+</main>
+
+<script>
+// Reads the lines the Keil firmware sends on its serial port (main.c, REPORT 1):
+//   E/T/N/D + 64 numbers (empty, threshold, noise, signal), S + 64 '0'/'1' (detected),
+//   anything else is a game message. This page only listens: it never sends
+//   anything to the board and cannot change its firmware.
+const ROWS = 8, COLS = 8, N = 64;
+const data = { E: null, T: null, N: null, D: null, S: null, L: null, U: null };
+let port = null, reader = null, keepReading = false;
+
+const grid = document.getElementById('grid');
+const cells = [];
+grid.appendChild(document.createElement('div'));
+for (let c = 0; c < COLS; c++) {
+  const h = document.createElement('div'); h.className = 'hdr'; h.textContent = 'c' + (c + 1); grid.appendChild(h);
+}
+for (let r = 0; r < ROWS; r++) {
+  const h = document.createElement('div'); h.className = 'hdr'; h.textContent = 'r' + (r + 1); grid.appendChild(h);
+  for (let c = 0; c < COLS; c++) {
+    const el = document.createElement('div'); el.className = 'cell';
+    el.innerHTML = `<div class="name">r${r + 1}c${c + 1}</div><div class="big">–</div>` +
+                   `<div class="small"><span class="a"></span><span class="b"></span></div>`;
+    grid.appendChild(el); cells.push(el);
+  }
+}
+
+const modeSel = document.getElementById('mode');
+modeSel.onchange = draw;
+
+function value(i) {
+  const m = modeSel.value;
+  if (m === 'rise')   return data.D && data.E ? data.D[i] - data.E[i] : null;
+  if (m === 'signal') return data.D ? data.D[i] : null;
+  if (m === 'empty')  return data.E ? data.E[i] : null;
+  if (m === 'thr')    return data.T ? data.T[i] : null;
+  if (m === 'noise')  return data.N ? data.N[i] : null;
+  if (m === 'slow')   return data.L ? data.L[i] : null;
+  if (m === 'slowthr') return data.U ? data.U[i] : null;
+}
+
+function draw() {
+  for (let i = 0; i < N; i++) {
+    const el = cells[i], v = value(i);
+    const big = el.querySelector('.big');
+    big.textContent = v === null || v === undefined ? '–' : v;
+    big.classList.toggle('neg', v !== null && v < 0);
+    el.classList.toggle('on', !!(data.S && data.S[i] === '1'));
+    el.classList.toggle('slow', !!(data.L && data.U && data.L[i] > data.U[i]));
+    el.querySelector('.a').textContent = data.D ? 'sig ' + data.D[i] : '';
+    el.querySelector('.b').textContent = data.T ? 'thr ' + data.T[i] : '';
+  }
+}
+
+const logEl = document.getElementById('log');
+function log(text) {
+  logEl.textContent += text + '\n';
+  if (logEl.textContent.length > 20000) logEl.textContent = logEl.textContent.slice(-15000);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function handleLine(line) {
+  line = line.trim();
+  if (!line) return;
+  let m = line.match(/^([ETNDLU])((?:\s+-?\d+){64})$/);
+  if (m) { data[m[1]] = m[2].trim().split(/\s+/).map(Number); draw(); return; }
+  m = line.match(/^S\s+([01]{64})$/);
+  if (m) { data.S = m[1]; draw(); return; }
+  if (/^[ETNDSLU]\s/.test(line)) return;        // partial data line, skip
+  log(line);
+}
+
+const statusEl = document.getElementById('status');
+const btnC = document.getElementById('connect'), btnD = document.getElementById('disconnect');
+
+btnC.onclick = async () => {
+  if (!('serial' in navigator)) {
+    statusEl.textContent = 'This browser has no Web Serial: open the page in Chrome or Edge.';
+    return;
+  }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+  } catch (e) { statusEl.textContent = 'Could not open the port: ' + e.message; return; }
+  btnC.disabled = true; btnD.disabled = false;
+  statusEl.textContent = 'Connected – waiting for data (firmware needs REPORT 1)';
+  keepReading = true;
+  readLoop();
+};
+
+btnD.onclick = disconnect;
+
+async function readLoop() {
+  const decoder = new TextDecoder();
+  let buf = '';
+  let got = false;
+  while (port && port.readable && keepReading) {
+    reader = port.readable.getReader();
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let k;
+        while ((k = buf.indexOf('\n')) >= 0) {
+          handleLine(buf.slice(0, k));
+          buf = buf.slice(k + 1);
+        }
+        if (!got && data.D) { got = true; statusEl.textContent = 'Connected – live'; }
+      }
+    } catch (e) {
+      statusEl.textContent = 'Read error: ' + e.message;
+    } finally {
+      reader.releaseLock();
+    }
+  }
+}
+
+async function disconnect() {
+  keepReading = false;
+  try { if (reader) await reader.cancel(); } catch (e) {}
+  try { if (port) await port.close(); } catch (e) {}
+  port = null;
+  btnC.disabled = false; btnD.disabled = true;
+  statusEl.textContent = 'Not connected';
+}
+
+draw();
+</script>
+</body>
+</html>

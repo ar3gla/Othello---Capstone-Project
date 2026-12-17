@@ -153,6 +153,7 @@ column 2 runs back up (8–15), and so on. The table is `SensorToLED` in `main.c
 │   ├── PLL.c/.h                # 80 MHz clock, cycle counter, Delay_us
 │   ├── startup.s               # TM4C123 startup code (4 KB stack for the AI)
 │   └── tm4c123gh6pm.h          # TM4C123 register definitions
+├── testing/                    # Every test program I used while building the board
 ├── hardware/
 │   └── schematics/             # Board schematic, LaunchPad pins, regulator
 ├── docs/
@@ -162,6 +163,22 @@ column 2 runs back up (8–15), and so on. The table is `SensorToLED` in `main.c
 
 ---
 
+## Testing code
+
+The `testing/` folder has every test program I wrote while building the board,
+in the order I used them. Each file starts with a short comment saying what it
+was for.
+
+| Folder | What it is |
+|--------|------------|
+| `01_2x2_4x4_led_sensor_test/` | First LED + IR sensor test (Keil). Started on a 2×2 grid, then 4×4 |
+| `02_board_tester_keil/` | Board tester firmware. Takes commands from the web tester over USB serial |
+| `03_web_testers/` | Web tester pages, v6 to v14. Open in Chrome or Edge and connect to the LaunchPad |
+| `04_firmware_test_versions/` | All 19 firmware versions I saved while tuning the sensors and adding the game. Most folders only have the files that changed; the rest come from `src/` |
+| `05_voltage_viewer/` | Page that shows every cell's empty value, threshold and live voltage |
+| `06_pc_tests/` | Tests that run on a PC with gcc (rules, AI time limits, game flow). They were written against the team repo's `firmware/` folder |
+
+---
 ## Building and flashing
 
 1. Open `src/othello.uvprojx` in Keil uVision 5 (ARM Compiler 6, device TM4C123GH6PM).
